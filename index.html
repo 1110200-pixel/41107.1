@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>俯視角射擊遊戲</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #1a1a1a;
+            color: #ffffff;
+            font-family: 'Arial', sans-serif, 'Microsoft JhengHei';
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            max-width: 800px;
+            max-height: 600px;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+        }
+
+        canvas {
+            background-color: #0d0d0d;
+            display: block;
+            border-radius: 8px;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-container {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 24px;
+            user-select: none;
+            text-shadow: 0 0 5px #00ffff;
+            display: flex; /* 改為 flex 布局 */
+            align-items: center;
+        }
+        
+        #lives-el {
+            margin-left: 20px;
+            font-size: 20px; /* 調整愛心大小 */
+        }
+        
+        #health-bar-container {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 20px;
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            border: 2px solid #00ffff;
+        }
+
+        #health-bar {
+            width: 100%;
+            height: 100%;
+            background-color: #00ff00;
+            border-radius: 8px;
+            transition: width 0.2s ease-in-out;
+        }
+
+        #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.75);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            border-radius: 8px;
+        }
+
+        #game-over-screen h1 {
+            font-size: 48px;
+            color: #ff0000;
+            text-shadow: 0 0 10px #ff0000;
+        }
+
+        #final-score {
+            font-size: 32px;
+            margin: 20px 0;
+        }
+
+        #restart-button {
+            padding: 15px 30px;
+            font-size: 20px;
+            cursor: pointer;
+            background-color: #00ffff;
+            color: #0d0d0d;
+            border: none;
+            border-radius: 5px;
+            text-transform: uppercase;
+            font-weight: bold;
+            box-shadow: 0 0 10px #00ffff;
+            transition: all 0.2s ease;
+        }
+
+        #restart-button:hover {
+            background-color: #ffffff;
+            box-shadow: 0 0 20px #ffffff;
+        }
+
+        #gemini-analysis-button {
+            margin-top: 15px;
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #9c27b0;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            box-shadow: 0 0 10px #9c27b0;
+            transition: all 0.2s ease;
+        }
+
+        #gemini-analysis-button:hover {
+            background-color: #af4fbd;
+            box-shadow: 0 0 15px #af4fbd;
+        }
+
+        #gemini-response-container {
+            margin-top: 20px;
+            color: #00ffff;
+            min-height: 60px;
+            max-width: 90%;
+        }
+        
+        /* 手機控制 */
+        #mobile-controls {
+            position: absolute;
+            bottom: 15px;
+            left: 15px;
+            right: 15px;
+            display: none; /* 預設隱藏 */
+            justify-content: space-between;
+            align-items: flex-end;
+            z-index: 10;
+        }
+
+        #joystick-area {
+            width: 120px;
+            height: 120px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #joystick-thumb {
+            width: 60px;
+            height: 60px;
+            background-color: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            position: absolute;
+        }
+
+        #shoot-button {
+            width: 80px;
+            height: 80px;
+            background-color: rgba(255, 0, 0, 0.4);
+            border: 2px solid rgba(255, 0, 0, 0.8);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 14px;
+            color: white;
+        }
+
+        @media (hover: none) and (pointer: coarse) {
+            #mobile-controls {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        <div id="ui-container">
+            <span>分數: </span><span id="score-el">0</span>
+            <span id="lives-el"></span>
+        </div>
+        <div id="health-bar-container">
+            <div id="health-bar"></div>
+        </div>
+
+        <!-- 手機控制介面 -->
+        <div id="mobile-controls">
+            <div id="joystick-area">
+                <div id="joystick-thumb"></div>
+            </div>
+            <div id="shoot-button">射擊</div>
+        </div>
+        
+        <div id="game-over-screen">
+            <h1>遊戲結束</h1>
+            <p id="final-score">你的分數: 0</p>
+            <button id="restart-button">重新開始</button>
+            <button id="gemini-analysis-button">✨ 看看 AI 怎麼說？</button>
+            <div id="gemini-response-container" style="display: none;">
+                <p id="gemini-loading" style="font-size: 16px; margin-top: 15px;">AI 教練正在分析中...</p>
+                <p id="gemini-text" style="font-size: 16px; margin-top: 15px; padding: 0 20px;"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const gameContainer = document.getElementById('game-container');
+
+        // UI 元素
+        const scoreEl = document.getElementById('score-el');
+        const healthBar = document.getElementById('health-bar');
+        const livesEl = document.getElementById('lives-el'); // 取得愛心 UI 元素
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScoreEl = document.getElementById('final-score');
+        const restartButton = document.getElementById('restart-button');
+        const geminiButton = document.getElementById('gemini-analysis-button');
+        const geminiResponseContainer = document.getElementById('gemini-response-container');
+        const geminiLoading = document.getElementById('gemini-loading');
+        const geminiText = document.getElementById('gemini-text');
+
+        // 手機控制元素
+        const joystickArea = document.getElementById('joystick-area');
+        const joystickThumb = document.getElementById('joystick-thumb');
+        const shootButton = document.getElementById('shoot-button');
+
+        let animationId;
+        let score = 0;
+        let isGameOver = false;
+
+        // 設置畫布大小
+        function resizeCanvas() {
+            canvas.width = gameContainer.clientWidth;
+            canvas.height = gameContainer.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        
+        const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+        let mouse = {
+            x: canvas.width / 2,
+            y: canvas.height / 2
+        };
+
+        window.addEventListener('mousemove', (event) => {
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = event.clientX - rect.left;
+            mouse.y = event.clientY - rect.top;
+        });
+
+        class Player {
+            constructor(x, y, radius, color) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.baseColor = color;
+                this.speed = 4;
+                this.baseSpeed = 4; // 新增基礎速度
+                this.isExtremeMode = false; // 新增極限模式狀態
+                this.health = 100;
+                this.lives = 3; // 新增生命值
+                this.isInvincible = false; // 新增無敵狀態
+                this.velocity = { x: 0, y: 0 };
+                this.angle = 0;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                // 太空船主體
+                ctx.beginPath();
+                ctx.moveTo(0, -this.radius); // 船頭
+                ctx.lineTo(-this.radius * 0.8, this.radius * 0.8); // 左翼
+                ctx.lineTo(this.radius * 0.8, this.radius * 0.8); // 右翼
+                ctx.closePath();
+
+                // 樣式
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 15;
+                ctx.fill();
+                
+                 // 推進器火焰 (移動時顯示)
+                if (this.velocity.x !== 0 || this.velocity.y !== 0) {
+                    ctx.beginPath();
+                    ctx.moveTo(-this.radius * 0.5, this.radius * 0.9);
+                    ctx.lineTo(this.radius * 0.5, this.radius * 0.9);
+                    ctx.lineTo(0, this.radius * 0.9 + Math.random() * 10 + 5); // 閃爍的火焰
+                    ctx.closePath();
+                    ctx.fillStyle = 'hsl(30, 100%, 50%)';
+                    ctx.shadowColor = 'hsl(30, 100%, 50%)';
+                    ctx.shadowBlur = 10;
+                    ctx.fill();
+                }
+
+                // 駕駛艙
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius * 0.3, 0, Math.PI * 2);
+                ctx.fillStyle = 'white';
+                ctx.shadowBlur = 0; // 駕駛艙無陰影
+                ctx.fill();
+
+                ctx.restore();
+            }
+            
+            update() {
+                if (isTouchDevice) {
+                    // 觸控裝置根據搖桿方向
+                    if (joystickActive) this.angle = lastTouchAngle;
+                } else {
+                    // 電腦根據滑鼠方向
+                    this.angle = Math.atan2(mouse.y - this.y, mouse.x - this.x) + Math.PI / 2;
+                }
+                
+                this.draw();
+                
+                const newX = this.x + this.velocity.x;
+                const newY = this.y + this.velocity.y;
+
+                // 邊界檢測
+                if (newX - this.radius > 0 && newX + this.radius < canvas.width) {
+                    this.x = newX;
+                }
+                if (newY - this.radius > 0 && newY + this.radius < canvas.height) {
+                    this.y = newY;
+                }
+            }
+
+            takeDamage(amount) {
+                if (this.isInvincible) return; // 無敵狀態下不受傷害
+
+                this.health -= amount;
+                healthBar.style.width = this.health + '%';
+
+                if (this.health <= 0) {
+                    this.lives--;
+                    livesEl.innerHTML = '❤️'.repeat(this.lives);
+
+                    if (this.lives > 0) {
+                        // 重生
+                        this.health = 100;
+                        healthBar.style.width = '100%';
+                        healthBar.style.backgroundColor = '#00ff00';
+                        this.x = canvas.width / 2;
+                        this.y = canvas.height / 2;
+                        enemies = []; // 清空所有敵人
+                        
+                        // 短暫無敵
+                        this.isInvincible = true;
+                        
+                        // 透過閃爍來提示無敵
+                        let interval = setInterval(() => {
+                            this.color = this.color === this.baseColor ? 'hsl(200, 100%, 80%)' : this.baseColor;
+                        }, 200);
+
+                        setTimeout(() => {
+                            clearInterval(interval);
+                            this.isInvincible = false;
+                            this.color = this.baseColor;
+                        }, 10000); // 10秒無敵
+
+                    } else {
+                        // 真的遊戲結束
+                        this.health = 0;
+                        endGame();
+                    }
+                }
+            }
+        }
+
+        class Projectile {
+            constructor(x, y, radius, color, velocity) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.velocity = velocity;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2, false);
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            update() {
+                this.draw();
+                this.x = this.x + this.velocity.x;
+                this.y = this.y + this.velocity.y;
+            }
+        }
+
+        class Enemy {
+            constructor(x, y, radius, color, velocity) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.velocity = velocity;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2, false);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+
+            update() {
+                this.draw();
+                this.x = this.x + this.velocity.x;
+                this.y = this.y + this.velocity.y;
+            }
+        }
+        
+        class Particle {
+            constructor(x, y, radius, color, velocity) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.velocity = velocity;
+                this.alpha = 1;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2, false);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            update() {
+                this.draw();
+                this.velocity.x *= 0.99;
+                this.velocity.y *= 0.99;
+                this.x = this.x + this.velocity.x;
+                this.y = this.y + this.velocity.y;
+                this.alpha -= 0.01;
+            }
+        }
+        
+        class PowerUp {
+            constructor(x, y, radius, color, type) {
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.color = color;
+                this.type = type; // e.g., 'rapidFire'
+                this.velocity = {
+                    x: (Math.random() - 0.5) * 0.5,
+                    y: (Math.random() - 0.5) * 0.5
+                };
+            }
+
+            draw() {
+                // 畫一個星星
+                ctx.save();
+                ctx.beginPath();
+                ctx.translate(this.x, this.y);
+                ctx.moveTo(0, 0 - this.radius);
+                for (let i = 0; i < 5; i++) {
+                    ctx.rotate(Math.PI / 5);
+                    ctx.lineTo(0, 0 - (this.radius * 0.5));
+                    ctx.rotate(Math.PI / 5);
+                    ctx.lineTo(0, 0 - this.radius);
+                }
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            update() {
+                this.draw();
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+            }
+        }
+
+
+        let player;
+        let projectiles = [];
+        let enemies = [];
+        let particles = [];
+        let powerUps = [];
+        let enemyInterval;
+
+        // 射擊冷卻
+        let shootCooldown = 250;
+        const originalShootCooldown = 250;
+        let canShoot = true;
+
+        function init() {
+            isGameOver = false;
+            score = 0;
+            scoreEl.innerHTML = score;
+            finalScoreEl.innerHTML = `你的分數: 0`;
+            
+            const x = canvas.width / 2;
+            const y = canvas.height / 2;
+            player = new Player(x, y, 15, 'hsl(200, 100%, 50%)');
+            player.lives = 3; // 初始化生命值
+            livesEl.innerHTML = '❤️'.repeat(player.lives); // 更新 UI
+            player.health = 100;
+            healthBar.style.width = '100%';
+            healthBar.style.backgroundColor = '#00ff00';
+
+            projectiles = [];
+            enemies = [];
+            particles = [];
+            powerUps = [];
+            
+            gameOverScreen.style.display = 'none';
+            // 重置 Gemini UI
+            geminiButton.style.display = 'block';
+            geminiResponseContainer.style.display = 'none';
+            geminiText.innerText = '';
+
+
+            clearInterval(enemyInterval);
+            enemyInterval = setInterval(spawnEnemies, 1500); // 減慢敵人生成速度
+        }
+
+        function spawnEnemies() {
+            if (isGameOver) return;
+            const radius = Math.random() * (30 - 10) + 10;
+            let x, y;
+
+            if (Math.random() < 0.5) {
+                x = Math.random() < 0.5 ? 0 - radius : canvas.width + radius;
+                y = Math.random() * canvas.height;
+            } else {
+                x = Math.random() * canvas.width;
+                y = Math.random() < 0.5 ? 0 - radius : canvas.height + radius;
+            }
+
+            const color = `hsl(${Math.random() * 360}, 50%, 50%)`;
+            const angle = Math.atan2(player.y - y, player.x - x);
+            const speed = 1; // 減慢敵人速度
+            const velocity = {
+                x: Math.cos(angle) * speed,
+                y: Math.sin(angle) * speed
+            };
+
+            enemies.push(new Enemy(x, y, radius, color, velocity));
+        }
+
+        function animate() {
+            if (isGameOver) return;
+            animationId = requestAnimationFrame(animate);
+            ctx.fillStyle = 'rgba(13, 13, 13, 0.2)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            player.update();
+            
+            particles.forEach((particle, index) => {
+                if (particle.alpha <= 0) {
+                    particles.splice(index, 1);
+                } else {
+                    particle.update();
+                }
+            });
+
+            powerUps.forEach((powerUp, index) => {
+                powerUp.update();
+
+                // 讓強力武器在牆壁反彈
+                if (powerUp.x - powerUp.radius <= 0 || powerUp.x + powerUp.radius >= canvas.width) {
+                    powerUp.velocity.x *= -1;
+                }
+                if (powerUp.y - powerUp.radius <= 0 || powerUp.y + powerUp.radius >= canvas.height) {
+                    powerUp.velocity.y *= -1;
+                }
+
+                const dist = Math.hypot(player.x - powerUp.x, player.y - powerUp.y);
+                // 玩家撿到強力武器
+                if (dist - powerUp.radius - player.radius < 1) {
+                    activatePowerUp(powerUp.type);
+                    powerUps.splice(index, 1);
+                }
+            });
+
+            projectiles.forEach((projectile, index) => {
+                projectile.update();
+
+                // 移除超出畫面的子彈
+                if (projectile.x + projectile.radius < 0 ||
+                    projectile.x - projectile.radius > canvas.width ||
+                    projectile.y + projectile.radius < 0 ||
+                    projectile.y - projectile.radius > canvas.height) {
+                    setTimeout(() => {
+                        projectiles.splice(index, 1);
+                    }, 0);
+                }
+            });
+
+            enemies.forEach((enemy, enemyIndex) => {
+                enemy.update();
+                const dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+
+                // 玩家與敵人碰撞
+                if (dist - enemy.radius - player.radius < 1 && !player.isInvincible) { // 檢查是否無敵
+                    player.takeDamage(10); // 減少受到的傷害
+                     // 視覺反饋
+                    healthBar.style.backgroundColor = '#ff0000';
+                    setTimeout(() => {
+                        if(player.health > 50) healthBar.style.backgroundColor = '#00ff00';
+                        else if (player.health > 20) healthBar.style.backgroundColor = '#ffff00';
+                    }, 150);
+                    
+                    setTimeout(() => {
+                       enemies.splice(enemyIndex, 1);
+                    }, 0);
+                }
+
+                projectiles.forEach((projectile, projectileIndex) => {
+                    const dist = Math.hypot(projectile.x - enemy.x, projectile.y - enemy.y);
+
+                    // 子彈擊中敵人
+                    if (dist - enemy.radius - projectile.radius < 1) {
+                        // 產生爆炸粒子
+                        for (let i = 0; i < enemy.radius * 2; i++) {
+                            particles.push(new Particle(
+                                projectile.x,
+                                projectile.y,
+                                Math.random() * 2,
+                                enemy.color,
+                                {
+                                    x: (Math.random() - 0.5) * (Math.random() * 6),
+                                    y: (Math.random() - 0.5) * (Math.random() * 6)
+                                }
+                            ));
+                        }
+
+                        if (enemy.radius - 10 > 10) {
+                            // 敵人變小
+                             score += 100;
+                             gsap.to(enemy, {
+                                radius: enemy.radius - 10
+                             });
+                            setTimeout(() => {
+                                projectiles.splice(projectileIndex, 1);
+                            }, 0);
+                        } else {
+                             // 摧毀敵人
+                             score += 250;
+                             
+                             // 摧毀敵人時，有機會掉落強力武器
+                             if (Math.random() < 0.5) { // 50% 機率
+                                 powerUps.push(new PowerUp(enemy.x, enemy.y, 10, 'hsl(50, 100%, 50%)', 'rapidFire'));
+                             }
+
+                             setTimeout(() => {
+                                enemies.splice(enemyIndex, 1);
+                                projectiles.splice(projectileIndex, 1);
+                            }, 0);
+                        }
+                        scoreEl.innerHTML = score;
+                    }
+                });
+            });
+        }
+        
+        // 控制
+        const keys = {
+            w: false, a: false, s: false, d: false
+        };
+
+        function updatePlayerVelocity() {
+            player.velocity.x = 0;
+            player.velocity.y = 0;
+            if (keys.w) player.velocity.y = -player.speed;
+            if (keys.s) player.velocity.y = player.speed;
+            if (keys.a) player.velocity.x = -player.speed;
+            if (keys.d) player.velocity.x = player.speed;
+        }
+
+        window.addEventListener('keydown', (event) => {
+            switch (event.key.toLowerCase()) {
+                case 'w':
+                case 'arrowup':
+                    keys.w = true;
+                    break;
+                case 'a':
+                case 'arrowleft':
+                    keys.a = true;
+                    break;
+                case 's':
+                case 'arrowdown':
+                    keys.s = true;
+                    break;
+                case 'd':
+                case 'arrowright':
+                    keys.d = true;
+                    break;
+            }
+            updatePlayerVelocity();
+        });
+
+        window.addEventListener('keyup', (event) => {
+            switch (event.key.toLowerCase()) {
+                case 'w':
+                case 'arrowup':
+                    keys.w = false;
+                    break;
+                case 'a':
+                case 'arrowleft':
+                    keys.a = false;
+                    break;
+                case 's':
+                case 'arrowdown':
+                    keys.s = false;
+                    break;
+                case 'd':
+                case 'arrowright':
+                    keys.d = false;
+                    break;
+            }
+            updatePlayerVelocity();
+        });
+
+        function shoot(angle) {
+            if (isGameOver || !canShoot) return;
+            
+            canShoot = false;
+            const speed = 5;
+            const projectileColor = 'hsl(180, 100%, 70%)';
+            let angles = [];
+
+            if (player.isExtremeMode) {
+                // --- 極限模式：5向散射 ---
+                angles = [angle, angle - 0.2, angle + 0.2, angle - 0.4, angle + 0.4];
+                angles.forEach(ang => {
+                    const velocity = { x: Math.cos(ang) * speed, y: Math.sin(ang) * speed };
+                    projectiles.push(new Projectile(player.x, player.y, 5, 'hsl(0, 100%, 60%)', velocity)); // 極限模式的子彈顏色
+                });
+
+            } else {
+                // --- 正常模式：3向散射 ---
+                angles = [angle, angle - 0.2, angle + 0.2];
+                angles.forEach(ang => {
+                    const velocity = { x: Math.cos(ang) * speed, y: Math.sin(ang) * speed };
+                    projectiles.push(new Projectile(player.x, player.y, 5, projectileColor, velocity));
+                });
+            }
+
+            setTimeout(() => {
+                canShoot = true;
+            }, shootCooldown);
+        }
+
+        window.addEventListener('click', (event) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+            const angle = Math.atan2(y - player.y, x - player.x);
+            shoot(angle);
+        });
+
+        // --- 手機控制邏輯 ---
+        let joystickActive = false;
+        let joystickStartX, joystickStartY;
+        let lastTouchAngle = 0;
+
+        joystickArea.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            joystickActive = true;
+            const touch = e.touches[0];
+            joystickStartX = touch.clientX;
+            joystickStartY = touch.clientY;
+        }, { passive: false });
+
+        joystickArea.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!joystickActive) return;
+
+            const touch = e.touches[0];
+            const deltaX = touch.clientX - joystickStartX;
+            const deltaY = touch.clientY - joystickStartY;
+            const angle = Math.atan2(deltaY, deltaX) + Math.PI / 2;
+            const distance = Math.min(60, Math.hypot(deltaX, deltaY)); // 限制拇指移動範圍
+
+            player.velocity.x = Math.cos(angle - Math.PI / 2) * player.speed;
+            player.velocity.y = Math.sin(angle - Math.PI / 2) * player.speed;
+
+            joystickThumb.style.transform = `translate(${Math.cos(angle - Math.PI/2) * distance / 2}px, ${Math.sin(angle- Math.PI/2) * distance / 2}px)`;
+            lastTouchAngle = angle;
+
+        }, { passive: false });
+
+        joystickArea.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            joystickActive = false;
+            player.velocity.x = 0;
+            player.velocity.y = 0;
+            joystickThumb.style.transform = 'translate(0, 0)';
+        });
+        
+        shootButton.addEventListener('click', (e) => {
+             e.preventDefault();
+             const angle = lastTouchAngle - Math.PI / 2;
+             shoot(angle);
+        });
+        
+        // 強力武器效果
+        function activatePowerUp(type) {
+            if (type === 'rapidFire') {
+                shootCooldown = 50; // 大幅提升射速
+                player.speed = player.baseSpeed * 2; // 雙倍速度
+                player.color = 'hsl(0, 100%, 60%)'; // 玩家變為熾熱的紅色
+                player.isExtremeMode = true; // 進入極限模式
+
+                // 5 秒後恢復正常
+                setTimeout(() => {
+                    shootCooldown = originalShootCooldown;
+                    player.color = player.baseColor;
+                    player.speed = player.baseSpeed;
+                    player.isExtremeMode = false;
+                }, 5000); 
+            }
+        }
+
+
+        // 遊戲結束與重新開始
+        function endGame() {
+            isGameOver = true;
+            cancelAnimationFrame(animationId);
+            clearInterval(enemyInterval);
+            gameOverScreen.style.display = 'flex';
+            finalScoreEl.innerHTML = `你的分數: ${score}`;
+        }
+
+        restartButton.addEventListener('click', () => {
+            init();
+            animate();
+        });
+
+        // --- Gemini API 功能 ---
+        async function getGeminiAnalysis(score) {
+            geminiButton.style.display = 'none'; // 點擊後隱藏按鈕
+            geminiResponseContainer.style.display = 'block';
+            geminiLoading.style.display = 'block';
+            geminiText.innerText = '';
+
+            const apiKey = ""; // 由 Canvas 環境提供
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            const userQuery = `你是一位風趣幽默的遊戲教練。玩家在一款俯視角射擊遊戲中得到了 ${score} 分。分數低於1000算新手，1000到5000算不錯，5000以上算高手。請根據這個分數，給出一句簡短、好笑或鼓勵的評論，並附上一條可以改進的實用技巧。請用繁體中文回答。`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API 請求失敗，狀態碼： ${response.status}`);
+                }
+
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+                
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    geminiText.innerText = candidate.content.parts[0].text;
+                } else {
+                    geminiText.innerText = '抱歉，AI 教練今天罷工了，請稍後再試。';
+                }
+
+            } catch (error) {
+                console.error('Gemini API 呼叫失敗:', error);
+                geminiText.innerText = '哎呀，與 AI 教練的連線好像斷了...';
+            } finally {
+                geminiLoading.style.display = 'none';
+            }
+        }
+
+        geminiButton.addEventListener('click', () => {
+            getGeminiAnalysis(score);
+        });
+
+        // 載入 Tweening 函式庫
+        const gsapScript = document.createElement('script');
+        gsapScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.9.1/gsap.min.js';
+        document.head.appendChild(gsapScript);
+        
+        gsapScript.onload = () => {
+             init();
+             animate();
+        };
+    </script>
+</body>
+</html>
